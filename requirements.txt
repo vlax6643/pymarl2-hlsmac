@@ -1,0 +1,26 @@
+# Окружение, в котором проводились эксперименты: Windows 11, Python 3.10.22,
+# NVIDIA GeForce RTX 3050 Laptop (CUDA 12.6). Полный список версий: requirements-freeze.txt.
+#
+# Установка (в новом окружении conda с Python 3.10):
+#   pip install -r requirements.txt
+# Без видеокарты NVIDIA замените строку torch на torch==2.14.1 и удалите строку --extra-index-url.
+
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.14.1+cu126
+
+# SMAC берётся с GitHub (на PyPI его нет); коммит совпадает с использованным в экспериментах
+smac @ git+https://github.com/oxwhirl/smac.git@d6aab33f76abc3849c50463a8592a84f59a5ef84
+PySC2==4.0.0
+s2clientprotocol==5.0.17.98745.0
+protobuf==3.20.3
+
+# pymarl2
+numpy==2.2.6
+scipy==1.15.3
+matplotlib==3.10.9
+sacred==0.8.7
+setuptools==80.10.2   # sacred 0.8.7 не работает с setuptools >= 81
+PyYAML==6.0.4
+pygame==2.6.1
+tensorboard_logger==0.1.0
+sk-video==1.1.10

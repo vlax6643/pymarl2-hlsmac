@@ -1,215 +1,234 @@
-```diff
-- If you want high sample efficiency, please use qmix_high_sample_efficiency.yaml
-- which uses 4 processes for training, slower but higher sample efficiency.
-- Performance is *not* comparable of models trained with different number of processes. 
+# pymarl2-hlsmac: эксперименты MARL в среде HLSMAC
+
+Репозиторий содержит всё, что нужно для запуска среды HLSMAC и повторения экспериментов
+с алгоритмами IQL, VDN и QMIX в сценариях jdsr и wwjz:
+
+- библиотеку [pymarl2](https://github.com/hijkzzz/pymarl2) (Hu и др., лицензия Apache 2.0)
+  с исправлениями для Windows и Python 3.10;
+- адаптер среды HLSMAC для pymarl2, модуль метрик HLSMAC и подсказку в функции вознаграждения;
+- скрипты установки среды, проверки, оценки обученных моделей и записи игр;
+- команды запуска всех экспериментов.
+
+Среда HLSMAC описана в статье: Hong X., Wang Y., Jin D. и др. *HLSMAC: A New StarCraft
+Multi-Agent Challenge for High-Level Strategic Decision-Making* // AAMAS 2026.
+Код среды и карты принадлежат авторам статьи и находятся в их репозитории
+[yungongWang/sc2te_env](https://github.com/yungongWang/sc2te_env). В этот репозиторий они
+не входят (лицензия у репозитория авторов не указана): скрипт установки скачивает их
+с проверенного коммита `c422ed9`.
+
+Что изменено и добавлено относительно pymarl2 — в [CHANGES.md](CHANGES.md).
+Исходное описание pymarl2 — в [README_pymarl2.md](README_pymarl2.md).
+
+## Требования
+
+| Компонент | Версия, на которой проверено |
+|---|---|
+| ОС | Windows 10/11 (64-бит) |
+| StarCraft II | 5.0.17, сборка 98745 (бесплатная версия из Battle.net) |
+| Python | 3.10 (окружение conda) |
+| Видеокарта | NVIDIA с CUDA 12.6 — необязательно, обучение идёт и на процессоре |
+| Место на диске | несколько десятков ГБ для игры и несколько ГБ для окружения Python |
+
+Один запуск обучения на 1 млн шагов занимает 4,5–6 часов (43–51 шаг среды в секунду
+на ноутбуке с Intel Core i5-11400H и RTX 3050). Основное время уходит на саму игру.
+
+## Установка
+
+### 1. StarCraft II
+
+Установите игру через [Battle.net](https://battle.net) и войдите в неё один раз.
+По умолчанию игра ставится в `C:\Program Files (x86)\StarCraft II`. Если папка другая,
+задайте переменную окружения `SC2PATH` с путём к ней.
+
+### 2. Окружение Python
+
+```bat
+conda create -n hlsmac python=3.10 -y
+conda activate hlsmac
+git clone https://github.com/<ваш-аккаунт>/pymarl2-hlsmac.git
+cd pymarl2-hlsmac
+pip install -r requirements.txt
 ```
 
-# PyMARL2
+Без видеокарты NVIDIA перед установкой замените в `requirements.txt` строку
+`torch==2.14.1+cu126` на `torch==2.14.1`. Точная копия использованного окружения —
+`requirements-freeze.txt`.
 
-Open-source code for [Rethinking the Implementation Tricks and Monotonicity Constraint in Cooperative Multi-Agent Reinforcement Learning](https://arxiv.org/abs/2102.03479).
+### 3. Код среды и карты HLSMAC
 
-This repository is fine-tuned for StarCraft Multi-agent Challenge (SMAC). For other multi-agent tasks, we also recommend an optimized implementation of QMIX: https://github.com/marlbenchmark/off-policy.
-
-**StarCraft 2 version: SC2.4.10. difficulty: 7.**
-
-```
-2022.10.10 update: add qmix_high_sample_efficiency.yaml, which uses 4 processes for training, slower but higher sample efficiency.
-
-2021.10.28 update: add Google Football Environments [vdn_gfootball.yaml] (use `simple115 features`).
-
-2021.10.4 update: add QMIX with attention (qmix_att.yaml) as a baseline for Communication tasks.
+```bat
+python scripts/install_sc2te.py
 ```
 
-## Finetuned-QMIX
+Скрипт скачивает репозиторий авторов, копирует пакет `sc2_tactics` в установленную
+библиотеку SMAC (`site-packages\smac\env\sc2_tactics`), раскладывает 12 карт в
+`<папка игры>\Maps\Tactics_Maps` и проверяет импорт. Если игра стоит не в папке
+по умолчанию, добавьте `--sc2 "D:\Games\StarCraft II"`. Если репозиторий авторов уже
+скачан, укажите его: `--src C:\путь\к\sc2te_env`.
 
-There are so many code-level tricks in the  Multi-agent Reinforcement Learning (MARL), such as:
+Обратите внимание: скрипт заменяет файлы `smac\env\__init__.py` и `smac\env\multiagentenv.py`
+версиями из репозитория авторов — так требует их код.
 
-- Value function clipping (clip max Q values for QMIX)
-- Value Normalization
-- Reward scaling
-- Orthogonal initialization and layer scaling
-- **Adam**
-- **Neural networks hidden size**
-- learning rate annealing
-- Reward Clipping
-- Observation Normalization
-- Gradient Clipping
-- **Large Batch Size**
-- **N-step Returns(including GAE($\lambda$) and Q($\lambda$) ...)**
-- **Rollout Process Number**
-- **$\epsilon$-greedy annealing steps**
-- Death Agent Masking
+### 4. Проверка
 
-**Related Works**
-
-- Implementation Matters in Deep RL: A Case Study on PPO and TRPO
-- What Matters In On-Policy Reinforcement Learning? A Large-Scale Empirical Study
-- The Surprising Effectiveness of MAPPO in Cooperative, Multi-Agent Games
-
-Using a few of tricks above (bold texts), we enabled QMIX (qmix.yaml) to solve almost all hard scenarios of SMAC (Fine-tuned hyperparameters **for each scenarios**).
-
-| Senarios     | Difficulty | QMIX (batch_size=128) |                   Finetuned-QMIX                   |
-| ------------ | :--------: | :-------------------: | :------------------------------------------------: |
-| 8m           |    Easy    |           -           |                  **100\%**                  |
-| 2c_vs_1sc    |    Easy    |           -           |                  **100\%**                  |
-| 2s3z         |    Easy    |           -           |                  **100\%**                  |
-| 1c3s5z       |    Easy    |           -           |                  **100\%**                  |
-| 3s5z         |    Easy    |           -           |                  **100\%**                  |
-| 8m_vs_9m     |    Hard    |          84%          |                  **100\%**                  |
-| 5m_vs_6m     |    Hard    |          84%          |                   **90\%**                   |
-| 3s_vs_5z     |    Hard    |          96%          |                  **100\%**                  |
-| bane_vs_bane |    Hard    |    **100\%**    |                  **100\%**                  |
-| 2c_vs_64zg   |    Hard    |    **100\%**    |                  **100\%**                  |
-| corridor     | Super Hard |          0%          |                  **100\%**                  |
-| MMM2         | Super Hard |          98%          |                  **100\%**                  |
-| 3s5z_vs_3s6z | Super Hard |          3%          | **93\%**(hidden_size = 256, qmix_large.yaml) |
-| 27m_vs_30m   | Super Hard |          56%          |                  **100\%**                  |
-| 6h_vs_8z     | Super Hard |          0%          |         **93\%**($\lambda$ = 0.3, epsilon_anneal_time = 500000)         |
-
-## Re-Evaluation
-
-Afterwards, we re-evaluate numerous QMIX variants with normalized the tricks (a **general** set of hyperparameters), and find that QMIX achieves the SOTA.
-
-| Scenarios    | Difficulty |   Value-based   |                |                |                |                |  Policy-based  |       |                |                |
-| ------------ | ---------- | :-------------: | :------------: | :------------: | :------------: | :------------: | :------------: | ----- | :------------: | :------------: |
-|              |            |      QMIX      |      VDNs      |     Qatten     |     QPLEX     |     WQMIX     |      LICA      | VMIX  |      DOP      |      RIIT      |
-| 2c_vs_64zg   | Hard       | **100%** | **100%** | **100%** | **100%** | **100%** | **100%** | 98%   |      84%      | **100%** |
-| 8m_vs_9m     | Hard       | **100%** | **100%** | **100%** |      95%      |      95%      |      48%      | 75%   |      96%      |      95%      |
-| 3s_vs_5z     | Hard       | **100%** | **100%** | **100%** | **100%** | **100%** |      96%      | 96%   | **100%** |      96%      |
-| 5m_vs_6m     | Hard       |  **90%**  | **90%** | **90%** | **90%** | **90%** |      53%      | 9%    |      63%      |      67%      |
-| 3s5z_vs_3s6z | S-Hard     |  **75%**  |      43%      |      62%      |      68%      |      56%      |       0%       | 56%   |       0%       | **75%** |
-| corridor     | S-Hard     | **100%** |      98%      | **100%** |      96%      |      96%      |       0%       | 0%    |       0%       | **100%** |
-| 6h_vs_8z     | S-Hard     |       84%       | **87%** |      82%      |      78%      |      75%      |       4%       | 80%   |       0%       |      19%      |
-| MMM2         | S-Hard     | **100%** |      96%      | **100%** | **100%** |      96%      |       0%       | 70%   |       3%       | **100%** |
-| 27m_vs_30m   | S-Hard     | **100%** | **100%** | **100%** | **100%** | **100%** |       9%       | 93%   |       0%       |      93%      |
-| Discrete PP  | -          |  **40**  |       39       |       -       |       39       |       39       |       30       | 39    |       38       |       38       |
-| Avg. Score   | Hard+      | **94.9%** |     91.2%     |     92.7%     |     92.5%     |     90.5%     |     29.2%     | 67.4% |     44.1%     |     84.0%     |
-
-## Communication
-
-We also tested our QMIX-with-attention (qmix_att.yaml, $\lambda=0.3$, attention\_heads=4) on some maps (from [NDQ](https://github.com/TonghanWang/NDQ)) that require communication.
-
-| Senarios (200w steps) | Difficulty | Finetuned-QMIX (No Communication) | QMIX-with-attention ( Communication) |
-| --------------------- | :--------: | :-------------------------------: | :----------------------------------: |
-| 1o_10b_vs_1r          |     -     |                56%                |            **87\%**            |
-| 1o_2r_vs_4r           |     -     |                50%                |            **95\%**            |
-| bane_vs_hM            |     -     |                0%                |            **0\%**            |
-
-## Google Football
-
-We also tested VDN (vdn_gfootball.yaml) on some maps (from [Google Football](https://github.com/google-research/football)). Specially, we use `simple115 features` to train the model (The Google Football original paper use complex `CNN features`). We did not test QMIX because this environment does not provide global status information.
-
-| Senarios                   | Difficulty | VDN ($\lambda=1.0$) |
-| -------------------------- | :--------: | :-------------------: |
-| academy_counterattack_hard |     -     |   0.71 (Test Score)   |
-| academy_counterattack_easy |     -     |   0.87 (Test Score)   |
-
-# Usage
-
-PyMARL is [WhiRL](http://whirl.cs.ox.ac.uk)'s framework for deep multi-agent reinforcement learning and includes implementations of the following algorithms:
-
-Value-based Methods:
-
-- [**QMIX**: QMIX: Monotonic Value Function Factorisation for Deep Multi-Agent Reinforcement Learning](https://arxiv.org/abs/1803.11485)
-- [**VDN**: Value-Decomposition Networks For Cooperative Multi-Agent Learning](https://arxiv.org/abs/1706.05296)
-- [**IQL**: Independent Q-Learning](https://arxiv.org/abs/1511.08779)
-- [**QTRAN**: Learning to Factorize with Transformation for Cooperative Multi-Agent Reinforcement Learning](https://arxiv.org/abs/1905.05408)
-- [**Qatten**: Qatten: A general framework for cooperative multiagent reinforcement learning](https://arxiv.org/abs/2002.03939)
-- [**QPLEX**: Qplex: Duplex dueling multi-agent q-learning](https://arxiv.org/abs/2008.01062)
-- [**WQMIX**: Weighted QMIX: Expanding Monotonic Value Function Factorisation](https://arxiv.org/abs/2006.10800)
-
-Actor Critic Methods:
-
-- [**COMA**: Counterfactual Multi-Agent Policy Gradients](https://arxiv.org/abs/1705.08926)
-- [**VMIX**: Value-Decomposition Multi-Agent Actor-Critics](https://arxiv.org/abs/2007.12306)
-- [**LICA**: Learning Implicit Credit Assignment for Cooperative Multi-Agent Reinforcement Learning](https://arxiv.org/abs/2007.02529)
-- [**DOP**: Off-Policy Multi-Agent Decomposed Policy Gradients](https://arxiv.org/abs/2007.12322)
-- [**RIIT**: Rethinking the Implementation Tricks and Monotonicity Constraint in Cooperative Multi-Agent Reinforcement Learning.](https://arxiv.org/abs/2102.03479)
-
-## Installation instructions
-
-Install Python packages
-
-```shell
-# require Anaconda 3 or Miniconda 3
-conda create -n pymarl python=3.8 -y
-conda activate pymarl
-
-bash install_dependecies.sh
+```bat
+python scripts/run_random.py
 ```
 
-Set up StarCraft II (2.4.10) and SMAC:
+Скрипт запускает игру на карте wwjz, играет 3 эпизода случайными действиями и выводит
+параметры среды. Для wwjz должно быть `obs_shape: 192`, `state_shape: 322`, `n_actions: 21`,
+`n_agents: 8`. Запись игр сохраняется в `results\replays\random`.
 
-```shell
-bash install_sc2.sh
+Затем пробный запуск обучения на 20 000 шагов (около 10 минут):
+
+```bat
+experiments\train.bat smoke
 ```
 
-This will download SC2.4.10 into the 3rdparty folder and copy the maps necessary to run over.
+## Эксперименты
 
-Set up Google Football:
+Все команды запускаются из корня репозитория:
 
-```shell
-bash install_gfootball.sh
+```bat
+experiments\train.bat jdsr_iql       :: IQL на jdsr
+experiments\train.bat jdsr_vdn       :: VDN на jdsr
+experiments\train.bat jdsr_qmix      :: QMIX на jdsr
+experiments\train.bat wwjz_qmix      :: QMIX на wwjz без подсказки
+experiments\train.bat wwjz_shaping   :: QMIX на wwjz с подсказкой в награде (c = 5)
+experiments\train.bat all            :: все пять подряд
 ```
 
-## Command Line Tool
+В Linux или Git Bash — `bash experiments/train.sh <эксперимент>`.
 
-**Run an experiment**
+Общие параметры: 1 млн шагов, буфер 1000 эпизодов, мини-пакет 32 эпизода, проверка по
+32 играм каждые 10 000 шагов, сохранение модели каждые 250 000 шагов. Остальные параметры
+задаются файлами `src/config/algs/<алгоритм>.yaml` и `src/config/envs/hlsmac.yaml`.
+Любой параметр можно переопределить в командной строке после `with`, например
+`env_args.map_name=swct_te` или `t_max=2000000`.
 
-```shell
-# For SMAC
-python3 src/main.py --config=qmix --env-config=sc2 with env_args.map_name=corridor
+Результаты запуска:
+
+| Каталог | Содержимое |
+|---|---|
+| `results/sacred/<карта>/<имя>/<номер>/` | `config.json` — конфигурация, `info.json` — все значения журнала (доля побед, награда, метрики), `cout.txt` — вывод консоли |
+| `results/models/<имя>__<дата>/<шаг>/` | веса сети агента `agent.th`, миксера `mixer.th`, оптимизатора `opt.th` |
+
+Основные показатели в `info.json`: `test_battle_won_mean` — доля побед в тестовых играх,
+`test_return_mean` — награда, `test_m_tpf_mean`, `test_m_tda_mean`, `test_m_auf_mean`,
+`test_m_ctd_mean`, `test_m_usr_mean` — метрики HLSMAC.
+
+### Любой алгоритм на любой карте
+
+```bat
+experiments\train.bat custom qmix swct_te
+experiments\train.bat custom qplex sdjx_te t_max=2000000
 ```
 
-```shell
-# For Difficulty-Enhanced Predator-Prey
-python3 src/main.py --config=qmix_predator_prey --env-config=stag_hunt with env_args.map_name=stag_hunt
+Первый параметр — имя файла конфигурации алгоритма из `src/config/algs` без `.yaml`
+(`iql`, `vdn`, `qmix`, `qplex`, `qatten`, `cw_qmix`, `ow_qmix`, `qtran`, `coma`, `dop`,
+`lica`, `riit` и др.), второй — карта, дальше — любые параметры pymarl2. Общие параметры
+те же, что выше. В этой работе проверены IQL, VDN и QMIX; остальные алгоритмы pymarl2 запускаются
+той же командой, но на HLSMAC в этом репозитории не проверялись.
+
+### Карты HLSMAC
+
+| Карта | Стратагема | Союзники | Противник | Лимит шагов |
+|---|---|---|---|---|
+| `adcc_te` | «Тайно пройти в Чэньцан» | 16 Zergling, Hatchery | 4 Hellbat, Command Center | 200 |
+| `dhls_te` | «Выманить тигра с горы» | 9 Zergling, 4 Roach, Hatchery, Nydus Network, Nydus Worm | 8 Marine, 2 Siege Tank, Command Center | 200 |
+| `fkwz_te` | «Превратиться из гостя в хозяина» | 2 Warp Gate, 2 Pylon, Warp Prism | Stalker, Gateway, 2 Pylon, 3 Photon Cannon | 300 |
+| `gmzz_te` | «Закрыть дверь, чтобы поймать вора» | 5 Marine, 3 Supply Depot | 8 Zergling, 3 Spine Crawler | 200 |
+| `jctq_te` | «Золотая цикада сбрасывает кожу» | 4 Roach | 2 Sentry, 6 Stalker, Observer | 45 |
+| `jdsr_te` | «Убить чужим мечом» | 4 Roach, Infestor | 3 Stalker, Colossus | 200 |
+| `sdjx_te` | «Шуметь на востоке, нападать на западе» | 14 Marine, 4 Medivac | 5 Zealot, 4 Stalker, 3 Colossus, 2 Nexus, 2 Assimilator, Pylon | 150 |
+| `swct_te` | «Заманить на крышу и убрать лестницу» | 4 Sentry, Warp Prism | 10 Zergling, Hatchery | 200 |
+| `tlhz_te` | «Подменить балки гнилыми опорами» | Drone, 3 Larva | Photon Cannon, Pylon | 300 |
+| `wwjz_te` | «Осадить Вэй, чтобы спасти Чжао» | 7 Zealot, Nexus | 8 Hellion, 6 Marine, Command Center | 200 |
+| `wzsy_te` | «Создать нечто из ничего» | 2 Stalker, 4 Sentry | 3 Immortal, 5 Zealot, Nexus, Pylon | 300 |
+| `yqgz_te` | «Чтобы поймать, сначала отпусти» | 24 Zergling | 6 Marine, 2 Siege Tank | 200 |
+
+Состав сторон — по таблице 1 статьи, лимит шагов — по реестру карт в коде авторов.
+
+Метрики HLSMAC считаются на всех картах. Ключевые цели и особые способности для каждой
+карты заданы в словаре `MAP_METRICS` в `src/envs/hlsmac.py`. Цели взяты из условий победы
+в коде авторов. Исключения: для jdsr ключевая цель — Colossus, для gmzz — Zergling,
+а у jctq и yqgz ключевых целей нет. На картах, где боевые юниты появляются только
+по ходу игры (fkwz, tlhz), не считаются TPF и TDA; на jctq и yqgz не считаются TPF, TDA и CTD.
+
+Подсказку в награде (`env_args.shaping_coef`) можно включить на любой карте с ключевой
+целью, но проверена она только на wwjz.
+
+### Полученные результаты
+
+| Сценарий | Алгоритм | Доля побед (последние проверки) |
+|---|---|---|
+| jdsr | IQL | 0,27 ± 0,15 |
+| jdsr | VDN | 0,92 ± 0,08 |
+| jdsr | QMIX | 0,99 ± 0,03 |
+| wwjz | QMIX | 0 |
+| wwjz | QMIX с подсказкой в награде | 1,00 |
+
+## Обученные модели
+
+Архив `hlsmac_pretrained.zip` в разделе Releases содержит веса пяти моделей и журналы
+их обучения. Распакуйте его в корень репозитория (появится папка `results`). После этого
+можно сразу оценивать модели и записывать игры, не обучая их заново.
+
+### Оценка по метрикам HLSMAC
+
+```bat
+python scripts/eval_metrics.py --map jdsr_te --algs iql vdn qmix --model-dir qmix=results/models/qmix_env=8_adam_td_lambda__2026-12-05_22-58-32
 ```
 
-```shell
-# For Communication tasks
-python3 src/main.py --config=qmix_att --env-config=sc2 with env_args.map_name=1o_10b_vs_1r
+Для каждой сохранённой контрольной точки скрипт проводит 32 тестовые игры, записывает
+метрики каждой игры в `results/metrics/<карта>/<алгоритм>_<шаг>.jsonl` и сводную таблицу
+в `summary.csv`. Если для алгоритма найдено несколько папок моделей, нужную указывают
+параметром `--model-dir алгоритм=путь`. Параметр `--only-last` оценивает только
+последнюю контрольную точку.
+
+### Запись игр
+
+```bat
+python scripts/run_replays.py
+python scripts/run_replays.py --only jdsr_qmix wwjz_qmix_shaping --episodes 5
 ```
 
-```shell
-# For Google Football (Insufficient testing)
-# map_name: academy_counterattack_easy, academy_counterattack_hard, five_vs_five...
-python3 src/main.py --config=vdn_gfootball --env-config=gfootball with env_args.map_name=academy_counterattack_hard env_args.num_agents=4
-```
+Записи сохраняются в `results/replays/<имя>/`. Чтобы открыть запись в игре, скопируйте файл
+`.SC2Replay` в папку `Документы\StarCraft II\Accounts\<номер>\<номер>\Replays\Multiplayer`
+и выберите его в разделе «Повторы». Для своих моделей поправьте папки и шаги в списке
+`RUNS` в начале скрипта.
 
-The config files act as defaults for an algorithm or environment.
-
-They are all located in `src/config`.
-`--config` refers to the config files in `src/config/algs`
-`--env-config` refers to the config files in `src/config/envs`
-
-**Run n parallel experiments**
-
-```shell
-# bash run.sh config_name env_config_name map_name_list (arg_list threads_num gpu_list experinments_num)
-bash run.sh qmix sc2 6h_vs_8z epsilon_anneal_time=500000,td_lambda=0.3 2 0 5
-```
-
-`xxx_list` is separated by `,`.
-
-All results will be stored in the `Results` folder and named with `map_name`.
-
-**Kill all training processes**
-
-```shell
-# all python and game processes of current user will quit.
-bash clean.sh
-```
-
-# Citation
+## Структура репозитория
 
 ```
-@article{hu2021rethinking,
-      title={Rethinking the Implementation Tricks and Monotonicity Constraint in Cooperative Multi-Agent Reinforcement Learning}, 
-      author={Jian Hu and Siyang Jiang and Seth Austin Harding and Haibin Wu and Shih-wei Liao},
-      year={2021},
-      eprint={2102.03479},
-      archivePrefix={arXiv},
-      primaryClass={cs.LG}
-}
+src/envs/hlsmac.py           адаптер HLSMACEnv: выбор сценария, награда, метрики, подсказка
+src/config/envs/hlsmac.yaml  настройки среды (как в приложении к статье)
+src/envs/__init__.py         регистрация среды hlsmac в pymarl2
+scripts/install_sc2te.py     установка кода и карт HLSMAC
+scripts/run_random.py        проверка среды случайными агентами
+scripts/eval_metrics.py      оценка сохранённых моделей по метрикам HLSMAC
+scripts/run_replays.py       запись игр обученных моделей
+experiments/train.bat, .sh   команды запуска экспериментов
 ```
+
+Остальные файлы — библиотека pymarl2 без изменений, кроме перечисленных в CHANGES.md.
+Скрипты pymarl2 для Linux (`clean.sh`, `install_*.sh`, `run.sh`) из репозитория убраны:
+они ставят устаревшие версии библиотек и для этого проекта не нужны.
+
+## Частые проблемы
+
+- **Игра не запускается, ошибка подключения к SC2.** Закройте зависшие процессы
+  `SC2_x64.exe` в диспетчере задач и запустите снова. Игру не нужно открывать вручную —
+  её запускает PySC2.
+- **`Map parameters for '...' not found` или карта не найдена.** Проверьте, что карты
+  лежат в `<папка игры>\Maps\Tactics_Maps`, и запустите `install_sc2te.py` ещё раз.
+- **sacred падает при импорте.** sacred 0.8.7 несовместим с setuptools 81 и новее: установите `pip install "setuptools<81"`.
+- **Запись игры не сохраняется.** Путь `replay_dir` должен быть абсолютным; скрипты
+  в `scripts/` делают это сами.
+
+## Ссылки
+
+- HLSMAC (статья): Hong X. и др., AAMAS 2026; код среды — https://github.com/yungongWang/sc2te_env
+- pymarl2: Hu J. и др. *Rethinking the Implementation Tricks and Monotonicity Constraint in
+  Cooperative Multi-Agent Reinforcement Learning*, arXiv:2102.03479 — https://github.com/hijkzzz/pymarl2
+- SMAC: Samvelyan M. и др. *The StarCraft Multi-Agent Challenge*, arXiv:1902.04043 — https://github.com/oxwhirl/smac

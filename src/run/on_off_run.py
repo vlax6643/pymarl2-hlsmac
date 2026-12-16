@@ -61,7 +61,7 @@ def run(_run, _config, _log):
     print("Exiting script")
 
     # Making sure framework really exits
-    os._exit(os.EX_OK)
+    os._exit(0)  # HLSMAC: os.EX_OK отсутствует в Windows
 
 
 def evaluate_sequential(args, runner):

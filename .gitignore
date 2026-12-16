@@ -4,4 +4,7 @@ __pycache__/
 results/
 *.png
 *.zip
-.DS_Store
+.DS_Storethird_party/
+*.SC2Replay
+# скрипты pymarl2 для Linux, в этом проекте не используются (см. README)
+/*.sh

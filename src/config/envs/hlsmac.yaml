@@ -1,0 +1,49 @@
+# HLSMAC: настройки среды как в статье (Appendix A.3)
+env: hlsmac
+
+env_args:
+  map_name: "wwjz_te"        # карта: adcc_te, dhls_te, fkwz_te, gmzz_te, jctq_te, jdsr_te,
+                             #        sdjx_te, swct_te, tlhz_te, wwjz_te, wzsy_te, yqgz_te
+  continuing_episode: False
+  difficulty: "7"
+  game_version: null
+  move_amount: 2
+  obs_all_health: True
+  obs_instead_of_state: False
+  obs_last_action: False
+  obs_own_health: True
+  obs_pathing_grid: False
+  obs_terrain_height: False
+  obs_timestep_number: False
+  reward_death_value: 10
+  reward_defeat: 0
+  reward_negative_scale: 0.5
+  reward_only_positive: False  # как в статье: штраф за свои потери включён
+  reward_scale: True
+  reward_scale_rate: 20
+  reward_sparse: False
+  reward_win: 200
+  replay_dir: ""
+  replay_prefix: ""
+  state_last_action: True
+  state_timestep_number: False
+  step_mul: 8
+  seed: null
+  heuristic_ai: False
+  heuristic_rest: False
+  debug: False
+  # счётчики метрик HLSMAC (на награду не влияют)
+  metrics: True
+  metrics_log: ""          # путь к файлу, куда писать метрики каждой игры (JSON-строки)
+  tpf_distance: 6.0        # порог L для TPF, как в статье
+  # подсказка в награде (reward shaping): 0 = выключена (как в статье)
+  shaping_coef: 0.0
+  shaping_gamma: 1.0       # 1.0: надбавка = чистое продвижение к цели, без бонуса за затягивание игры
+
+test_greedy: True
+test_nepisode: 32       # как в статье: оценка по 32 играм
+test_interval: 10000    # как в статье: оценка каждые 10 000 шагов
+log_interval: 10000
+runner_log_interval: 10000
+learner_log_interval: 10000
+t_max: 2050000          # как в статье ~2 млн шагов; для ноутбука можно уменьшить из командной строки
