@@ -27,7 +27,6 @@
 | `scripts/run_random.py` | проверка среды случайными агентами |
 | `scripts/eval_metrics.py` | оценка сохранённых моделей по метрикам HLSMAC |
 | `scripts/run_replays.py` | запись игр обученных моделей |
-| `experiments/train.bat`, `train.sh` | команды запуска экспериментов, а также любого алгоритма на любой карте (режим `custom`) |
 | `requirements.txt`, `requirements-freeze.txt` | версии пакетов |
 | `CHANGES.md` | этот файл |
 

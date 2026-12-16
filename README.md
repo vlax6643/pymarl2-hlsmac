@@ -79,34 +79,66 @@ python scripts/run_random.py
 параметры среды. Для wwjz должно быть `obs_shape: 192`, `state_shape: 322`, `n_actions: 21`,
 `n_agents: 8`. Запись игр сохраняется в `results\replays\random`.
 
-Затем пробный запуск обучения на 20 000 шагов (около 10 минут):
+Затем пробный запуск обучения QMIX на wwjz на 20 000 шагов (около 10 минут):
 
 ```bat
-experiments\train.bat smoke
+python src/main.py --config=qmix --env-config=hlsmac with env_args.map_name=wwjz_te runner=episode batch_size_run=1 buffer_size=1000 batch_size=32 t_max=20000 test_nepisode=8
 ```
 
 ## Эксперименты
 
-Все команды запускаются из корня репозитория:
+Обучение запускается из корня репозитория программой `src/main.py` библиотеки pymarl2:
 
-```bat
-experiments\train.bat jdsr_iql       :: IQL на jdsr
-experiments\train.bat jdsr_vdn       :: VDN на jdsr
-experiments\train.bat jdsr_qmix      :: QMIX на jdsr
-experiments\train.bat wwjz_qmix      :: QMIX на wwjz без подсказки
-experiments\train.bat wwjz_shaping   :: QMIX на wwjz с подсказкой в награде (c = 5)
-experiments\train.bat all            :: все пять подряд
+```
+python src/main.py --config=<алгоритм> --env-config=hlsmac with <параметр>=<значение> ...
 ```
 
-В Linux или Git Bash — `bash experiments/train.sh <эксперимент>`.
+| Параметр | Значение |
+|---|---|
+| `--config=<алгоритм>` | файл алгоритма из `src/config/algs` без `.yaml`: `iql`, `vdn`, `qmix`, `qplex`, `qatten`, `cw_qmix`, `ow_qmix`, `qtran`, `coma`, `dop`, `lica`, `riit`, `vmix`, `ippo` и др. |
+| `--env-config=hlsmac` | среда HLSMAC, настройки в `src/config/envs/hlsmac.yaml` |
+| `env_args.map_name=<карта>` | одна из 12 карт, например `jdsr_te` (список ниже) |
+| `runner=episode batch_size_run=1` | одна игра за раз. В конфигурациях pymarl2 по умолчанию 8 параллельных игр (`runner: parallel`), что слишком тяжело для обычного компьютера |
+| `t_max=1000000` | длительность обучения в шагах среды (в конфигурациях pymarl2 по умолчанию около 10 млн) |
+| `save_model=True save_model_interval=250000` | сохранять веса модели каждые 250 000 шагов |
+| `buffer_size=1000 batch_size=32` | размер буфера воспроизведения и мини-пакета в эпизодах; так обучались IQL, VDN и QMIX в этой работе |
 
-Общие параметры: 1 млн шагов, буфер 1000 эпизодов, мини-пакет 32 эпизода, проверка по
-32 играм каждые 10 000 шагов, сохранение модели каждые 250 000 шагов. Остальные параметры
-задаются файлами `src/config/algs/<алгоритм>.yaml` и `src/config/envs/hlsmac.yaml`.
-Любой параметр можно переопределить в командной строке после `with`, например
-`env_args.map_name=swct_te` или `t_max=2000000`.
+После `with` можно переопределить любой параметр из файлов конфигурации, например
+`env_args.shaping_coef=5` (подсказка в награде) или `env_args.obs_terrain_height=True`
+(высота рельефа в наблюдении).
 
-Результаты запуска:
+### Эксперименты этой работы
+
+```bat
+:: IQL, VDN и QMIX на jdsr
+python src/main.py --config=iql --env-config=hlsmac with env_args.map_name=jdsr_te runner=episode batch_size_run=1 buffer_size=1000 batch_size=32 t_max=1000000 save_model=True save_model_interval=250000
+python src/main.py --config=vdn --env-config=hlsmac with env_args.map_name=jdsr_te runner=episode batch_size_run=1 buffer_size=1000 batch_size=32 t_max=1000000 save_model=True save_model_interval=250000
+python src/main.py --config=qmix --env-config=hlsmac with env_args.map_name=jdsr_te runner=episode batch_size_run=1 buffer_size=1000 batch_size=32 t_max=1000000 save_model=True save_model_interval=250000
+
+:: QMIX на wwjz без подсказки и с подсказкой в награде (c = 5)
+python src/main.py --config=qmix --env-config=hlsmac with env_args.map_name=wwjz_te runner=episode batch_size_run=1 buffer_size=1000 batch_size=32 t_max=1000000 save_model=True save_model_interval=250000
+python src/main.py --config=qmix --env-config=hlsmac with name=qmix_shaping env_args.map_name=wwjz_te env_args.shaping_coef=5 runner=episode batch_size_run=1 buffer_size=1000 batch_size=32 t_max=1000000 save_model=True save_model_interval=250000
+```
+
+Остальные параметры (скорость обучения, график ε, обновление целевой сети, проверка по 32 играм
+каждые 10 000 шагов) берутся из `src/config/algs/<алгоритм>.yaml` и `src/config/envs/hlsmac.yaml`.
+
+### Другие алгоритмы и карты
+
+Для другого алгоритма или карты меняются `--config` и `env_args.map_name`, например:
+
+```bat
+python src/main.py --config=qplex --env-config=hlsmac with env_args.map_name=sdjx_te runner=episode batch_size_run=1 t_max=1000000 save_model=True save_model_interval=250000
+```
+
+Параметры `buffer_size` и `batch_size` для другого алгоритма лучше не задавать и оставить
+значения из его конфигурации. Особенно это важно для алгоритмов, которые учатся только на
+свежих эпизодах и держат маленький буфер: `dop`, `ippo`, `lica`, `riit`, `vmix`.
+
+В этой работе проверены только IQL, VDN и QMIX на jdsr и wwjz. Остальные алгоритмы и карты
+запускаются той же командой, но в этом репозитории не проверялись.
+
+### Результаты запуска
 
 | Каталог | Содержимое |
 |---|---|
@@ -116,19 +148,6 @@ experiments\train.bat all            :: все пять подряд
 Основные показатели в `info.json`: `test_battle_won_mean` — доля побед в тестовых играх,
 `test_return_mean` — награда, `test_m_tpf_mean`, `test_m_tda_mean`, `test_m_auf_mean`,
 `test_m_ctd_mean`, `test_m_usr_mean` — метрики HLSMAC.
-
-### Любой алгоритм на любой карте
-
-```bat
-experiments\train.bat custom qmix swct_te
-experiments\train.bat custom qplex sdjx_te t_max=2000000
-```
-
-Первый параметр — имя файла конфигурации алгоритма из `src/config/algs` без `.yaml`
-(`iql`, `vdn`, `qmix`, `qplex`, `qatten`, `cw_qmix`, `ow_qmix`, `qtran`, `coma`, `dop`,
-`lica`, `riit` и др.), второй — карта, дальше — любые параметры pymarl2. Общие параметры
-те же, что выше. В этой работе проверены IQL, VDN и QMIX; остальные алгоритмы pymarl2 запускаются
-той же командой, но на HLSMAC в этом репозитории не проверялись.
 
 ### Карты HLSMAC
 
@@ -208,7 +227,6 @@ scripts/install_sc2te.py     установка кода и карт HLSMAC
 scripts/run_random.py        проверка среды случайными агентами
 scripts/eval_metrics.py      оценка сохранённых моделей по метрикам HLSMAC
 scripts/run_replays.py       запись игр обученных моделей
-experiments/train.bat, .sh   команды запуска экспериментов
 ```
 
 Остальные файлы — библиотека pymarl2 без изменений, кроме перечисленных в CHANGES.md.
