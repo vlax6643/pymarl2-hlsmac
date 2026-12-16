@@ -45,7 +45,7 @@ Multi-Agent Challenge for High-Level Strategic Decision-Making* // AAMAS 2026.
 ```bat
 conda create -n hlsmac python=3.10 -y
 conda activate hlsmac
-git clone https://github.com/<ваш-аккаунт>/pymarl2-hlsmac.git
+git clone https://github.com/vlax6643/pymarl2-hlsmac.git
 cd pymarl2-hlsmac
 pip install -r requirements.txt
 ```
