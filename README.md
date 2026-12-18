@@ -13,7 +13,7 @@
 Multi-Agent Challenge for High-Level Strategic Decision-Making* // AAMAS 2026.
 Код среды и карты принадлежат авторам статьи и находятся в их репозитории
 [yungongWang/sc2te_env](https://github.com/yungongWang/sc2te_env). В этот репозиторий они
-не входят (лицензия у репозитория авторов не указана): скрипт установки скачивает их
+не входят: скрипт установки скачивает их
 с проверенного коммита `c422ed9`.
 
 Что изменено и добавлено относительно pymarl2 — в [CHANGES.md](CHANGES.md).
@@ -45,7 +45,7 @@ Multi-Agent Challenge for High-Level Strategic Decision-Making* // AAMAS 2026.
 ```bat
 conda create -n hlsmac python=3.10 -y
 conda activate hlsmac
-git clone https://github.com/vlax6643/pymarl2-hlsmac.git
+git clone https://github.com/<ваш-аккаунт>/pymarl2-hlsmac.git
 cd pymarl2-hlsmac
 pip install -r requirements.txt
 ```
@@ -79,66 +79,34 @@ python scripts/run_random.py
 параметры среды. Для wwjz должно быть `obs_shape: 192`, `state_shape: 322`, `n_actions: 21`,
 `n_agents: 8`. Запись игр сохраняется в `results\replays\random`.
 
-Затем пробный запуск обучения QMIX на wwjz на 20 000 шагов (около 10 минут):
+Затем пробный запуск обучения на 20 000 шагов (около 10 минут):
 
 ```bat
-python src/main.py --config=qmix --env-config=hlsmac with env_args.map_name=wwjz_te runner=episode batch_size_run=1 buffer_size=1000 batch_size=32 t_max=20000 test_nepisode=8
+experiments\train.bat smoke
 ```
 
 ## Эксперименты
 
-Обучение запускается из корня репозитория программой `src/main.py` библиотеки pymarl2:
-
-```
-python src/main.py --config=<алгоритм> --env-config=hlsmac with <параметр>=<значение> ...
-```
-
-| Параметр | Значение |
-|---|---|
-| `--config=<алгоритм>` | файл алгоритма из `src/config/algs` без `.yaml`: `iql`, `vdn`, `qmix`, `qplex`, `qatten`, `cw_qmix`, `ow_qmix`, `qtran`, `coma`, `dop`, `lica`, `riit`, `vmix`, `ippo` и др. |
-| `--env-config=hlsmac` | среда HLSMAC, настройки в `src/config/envs/hlsmac.yaml` |
-| `env_args.map_name=<карта>` | одна из 12 карт, например `jdsr_te` (список ниже) |
-| `runner=episode batch_size_run=1` | одна игра за раз. В конфигурациях pymarl2 по умолчанию 8 параллельных игр (`runner: parallel`), что слишком тяжело для обычного компьютера |
-| `t_max=1000000` | длительность обучения в шагах среды (в конфигурациях pymarl2 по умолчанию около 10 млн) |
-| `save_model=True save_model_interval=250000` | сохранять веса модели каждые 250 000 шагов |
-| `buffer_size=1000 batch_size=32` | размер буфера воспроизведения и мини-пакета в эпизодах; так обучались IQL, VDN и QMIX в этой работе |
-
-После `with` можно переопределить любой параметр из файлов конфигурации, например
-`env_args.shaping_coef=5` (подсказка в награде) или `env_args.obs_terrain_height=True`
-(высота рельефа в наблюдении).
-
-### Эксперименты этой работы
+Все команды запускаются из корня репозитория:
 
 ```bat
-:: IQL, VDN и QMIX на jdsr
-python src/main.py --config=iql --env-config=hlsmac with env_args.map_name=jdsr_te runner=episode batch_size_run=1 buffer_size=1000 batch_size=32 t_max=1000000 save_model=True save_model_interval=250000
-python src/main.py --config=vdn --env-config=hlsmac with env_args.map_name=jdsr_te runner=episode batch_size_run=1 buffer_size=1000 batch_size=32 t_max=1000000 save_model=True save_model_interval=250000
-python src/main.py --config=qmix --env-config=hlsmac with env_args.map_name=jdsr_te runner=episode batch_size_run=1 buffer_size=1000 batch_size=32 t_max=1000000 save_model=True save_model_interval=250000
-
-:: QMIX на wwjz без подсказки и с подсказкой в награде (c = 5)
-python src/main.py --config=qmix --env-config=hlsmac with env_args.map_name=wwjz_te runner=episode batch_size_run=1 buffer_size=1000 batch_size=32 t_max=1000000 save_model=True save_model_interval=250000
-python src/main.py --config=qmix --env-config=hlsmac with name=qmix_shaping env_args.map_name=wwjz_te env_args.shaping_coef=5 runner=episode batch_size_run=1 buffer_size=1000 batch_size=32 t_max=1000000 save_model=True save_model_interval=250000
+experiments\train.bat jdsr_iql       :: IQL на jdsr
+experiments\train.bat jdsr_vdn       :: VDN на jdsr
+experiments\train.bat jdsr_qmix      :: QMIX на jdsr
+experiments\train.bat wwjz_qmix      :: QMIX на wwjz без подсказки
+experiments\train.bat wwjz_shaping   :: QMIX на wwjz с подсказкой в награде (c = 5)
+experiments\train.bat all            :: все пять подряд
 ```
 
-Остальные параметры (скорость обучения, график ε, обновление целевой сети, проверка по 32 играм
-каждые 10 000 шагов) берутся из `src/config/algs/<алгоритм>.yaml` и `src/config/envs/hlsmac.yaml`.
+В Linux или Git Bash — `bash experiments/train.sh <эксперимент>`.
 
-### Другие алгоритмы и карты
+Общие параметры: 1 млн шагов, буфер 1000 эпизодов, мини-пакет 32 эпизода, проверка по
+32 играм каждые 10 000 шагов, сохранение модели каждые 250 000 шагов. Остальные параметры
+задаются файлами `src/config/algs/<алгоритм>.yaml` и `src/config/envs/hlsmac.yaml`.
+Любой параметр можно переопределить в командной строке после `with`, например
+`env_args.map_name=swct_te` или `t_max=2000000`.
 
-Для другого алгоритма или карты меняются `--config` и `env_args.map_name`, например:
-
-```bat
-python src/main.py --config=qplex --env-config=hlsmac with env_args.map_name=sdjx_te runner=episode batch_size_run=1 t_max=1000000 save_model=True save_model_interval=250000
-```
-
-Параметры `buffer_size` и `batch_size` для другого алгоритма лучше не задавать и оставить
-значения из его конфигурации. Особенно это важно для алгоритмов, которые учатся только на
-свежих эпизодах и держат маленький буфер: `dop`, `ippo`, `lica`, `riit`, `vmix`.
-
-В этой работе проверены только IQL, VDN и QMIX на jdsr и wwjz. Остальные алгоритмы и карты
-запускаются той же командой, но в этом репозитории не проверялись.
-
-### Результаты запуска
+Результаты запуска:
 
 | Каталог | Содержимое |
 |---|---|
@@ -148,34 +116,6 @@ python src/main.py --config=qplex --env-config=hlsmac with env_args.map_name=sdj
 Основные показатели в `info.json`: `test_battle_won_mean` — доля побед в тестовых играх,
 `test_return_mean` — награда, `test_m_tpf_mean`, `test_m_tda_mean`, `test_m_auf_mean`,
 `test_m_ctd_mean`, `test_m_usr_mean` — метрики HLSMAC.
-
-### Карты HLSMAC
-
-| Карта | Стратагема | Союзники | Противник | Лимит шагов |
-|---|---|---|---|---|
-| `adcc_te` | «Тайно пройти в Чэньцан» | 16 Zergling, Hatchery | 4 Hellbat, Command Center | 200 |
-| `dhls_te` | «Выманить тигра с горы» | 9 Zergling, 4 Roach, Hatchery, Nydus Network, Nydus Worm | 8 Marine, 2 Siege Tank, Command Center | 200 |
-| `fkwz_te` | «Превратиться из гостя в хозяина» | 2 Warp Gate, 2 Pylon, Warp Prism | Stalker, Gateway, 2 Pylon, 3 Photon Cannon | 300 |
-| `gmzz_te` | «Закрыть дверь, чтобы поймать вора» | 5 Marine, 3 Supply Depot | 8 Zergling, 3 Spine Crawler | 200 |
-| `jctq_te` | «Золотая цикада сбрасывает кожу» | 4 Roach | 2 Sentry, 6 Stalker, Observer | 45 |
-| `jdsr_te` | «Убить чужим мечом» | 4 Roach, Infestor | 3 Stalker, Colossus | 200 |
-| `sdjx_te` | «Шуметь на востоке, нападать на западе» | 14 Marine, 4 Medivac | 5 Zealot, 4 Stalker, 3 Colossus, 2 Nexus, 2 Assimilator, Pylon | 150 |
-| `swct_te` | «Заманить на крышу и убрать лестницу» | 4 Sentry, Warp Prism | 10 Zergling, Hatchery | 200 |
-| `tlhz_te` | «Подменить балки гнилыми опорами» | Drone, 3 Larva | Photon Cannon, Pylon | 300 |
-| `wwjz_te` | «Осадить Вэй, чтобы спасти Чжао» | 7 Zealot, Nexus | 8 Hellion, 6 Marine, Command Center | 200 |
-| `wzsy_te` | «Создать нечто из ничего» | 2 Stalker, 4 Sentry | 3 Immortal, 5 Zealot, Nexus, Pylon | 300 |
-| `yqgz_te` | «Чтобы поймать, сначала отпусти» | 24 Zergling | 6 Marine, 2 Siege Tank | 200 |
-
-Состав сторон — по таблице 1 статьи, лимит шагов — по реестру карт в коде авторов.
-
-Метрики HLSMAC считаются на всех картах. Ключевые цели и особые способности для каждой
-карты заданы в словаре `MAP_METRICS` в `src/envs/hlsmac.py`. Цели взяты из условий победы
-в коде авторов. Исключения: для jdsr ключевая цель — Colossus, для gmzz — Zergling,
-а у jctq и yqgz ключевых целей нет. На картах, где боевые юниты появляются только
-по ходу игры (fkwz, tlhz), не считаются TPF и TDA; на jctq и yqgz не считаются TPF, TDA и CTD.
-
-Подсказку в награде (`env_args.shaping_coef`) можно включить на любой карте с ключевой
-целью, но проверена она только на wwjz.
 
 ### Полученные результаты
 
@@ -227,11 +167,10 @@ scripts/install_sc2te.py     установка кода и карт HLSMAC
 scripts/run_random.py        проверка среды случайными агентами
 scripts/eval_metrics.py      оценка сохранённых моделей по метрикам HLSMAC
 scripts/run_replays.py       запись игр обученных моделей
+experiments/train.bat, .sh   команды запуска экспериментов
 ```
 
 Остальные файлы — библиотека pymarl2 без изменений, кроме перечисленных в CHANGES.md.
-Скрипты pymarl2 для Linux (`clean.sh`, `install_*.sh`, `run.sh`) из репозитория убраны:
-они ставят устаревшие версии библиотек и для этого проекта не нужны.
 
 ## Частые проблемы
 
@@ -243,6 +182,19 @@ scripts/run_replays.py       запись игр обученных моделе
 - **sacred падает при импорте.** sacred 0.8.7 несовместим с setuptools 81 и новее: установите `pip install "setuptools<81"`.
 - **Запись игры не сохраняется.** Путь `replay_dir` должен быть абсолютным; скрипты
   в `scripts/` делают это сами.
+
+## Примеры обученных моделей
+
+QMIX на карте wwjz, без подсказки и с подсказкой:
+
+<p>
+  <img src="media/wwjz_qmix.gif" width="420">
+  <img src="media/wwjz_qmix_shaping.gif" width="420">
+</p>
+
+QMIX на карте jdsr:
+
+<img src="media/jdsr_qmix.gif" width="420">
 
 ## Ссылки
 
